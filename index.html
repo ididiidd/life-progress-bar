@@ -1,0 +1,996 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Life Progress Bar</title>
+<link href="https://fonts.googleapis.com/css2?family=Courier+Prime:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+  :root {
+    --bg: #111111;
+    --fg: #F4F4F4;
+    --fg-dim: #999999;
+    --accent: #F4F4F4;
+  }
+
+  html, body {
+    height: 100%;
+    background: var(--bg);
+    color: var(--fg);
+    font-family: 'Courier Prime', 'Courier New', monospace;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+  }
+
+  body {
+    display: flex;
+    justify-content: center;
+    padding: 0;
+  }
+
+  .container {
+    width: 100%;
+    max-width: 460px;
+    padding: 60px 28px 80px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  /* ── Percentage ── */
+  .percentage {
+    font-size: clamp(64px, 18vw, 96px);
+    font-weight: 700;
+    letter-spacing: 4px;
+    line-height: 1;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+    position: relative;
+  }
+
+  .percentage .dot {
+    display: inline;
+  }
+
+  /* ── Progress Bar ── */
+  .progress-section {
+    width: 100%;
+    margin-top: 20px;
+  }
+
+  .progress-labels {
+    display: flex;
+    justify-content: space-between;
+    font-size: 12px;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    margin-bottom: 10px;
+    color: var(--fg);
+  }
+
+  .progress-track {
+    width: 100%;
+    height: 40px;
+    background: var(--fg);
+    position: relative;
+    overflow: hidden;
+    padding: 2px;
+  }
+
+  .progress-fill {
+    height: 100%;
+    background: var(--bg);
+    transition: width 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  /* ── Stats Row ── */
+  .stats-section {
+    width: 100%;
+    margin-top: 10px;
+    display: grid;
+    grid-template-columns: 1.2fr 1fr 1fr;
+    gap: 10px;
+  }
+
+  .stat-item {
+    border: 2px solid var(--fg);
+    overflow: hidden;
+    background: var(--fg);
+  }
+
+  .stat-label {
+    font-size: 12px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--fg);
+    background: var(--bg);
+    padding: 8px 10px;
+    white-space: nowrap;
+  }
+
+  .stat-value {
+    font-size: 20px;
+    font-weight: 700;
+    color: var(--bg);
+    background: var(--fg);
+    padding: 12px 10px;
+  }
+
+  .stat-label,
+  .stat-value {
+    text-align: center;
+  }
+
+  /* ── Scroll Picker ── */
+  .picker-title {
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    text-align: center;
+    color: var(--fg);
+    margin-top: 25px;
+    margin-bottom: 30px;
+  }
+
+  .picker-wrapper {
+    width: calc(100% - 24px);
+    border: 2px solid var(--fg);
+    outline: 2px solid var(--fg);
+    outline-offset: 10px;
+    position: relative;
+    padding: 0;
+    background: var(--fg);
+    margin: 0 auto 12px;
+  }
+
+  .divider {
+    width: 100%;
+    margin: 25px 0 0;
+    border: none;
+    border-top: 2px dashed #333;
+  }
+
+  .picker-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    position: relative;
+    z-index: 2;
+  }
+
+  .picker-col {
+    position: relative;
+    height: 150px;
+    overflow: hidden;
+    user-select: none;
+    -webkit-user-select: none;
+    cursor: grab;
+  }
+
+  .picker-col:active { cursor: grabbing; }
+
+  .picker-col-inner {
+    position: absolute;
+    width: 100%;
+    transition: transform 0.15s ease-out;
+    z-index: 3;
+  }
+
+  .picker-item {
+    height: 50px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 20px;
+    font-weight: 400;
+    letter-spacing: 2px;
+    color: #666;
+    transition: color 0.2s, opacity 0.2s, font-weight 0.2s;
+    opacity: 0.85;
+  }
+
+  .picker-item.active {
+    color: var(--fg);
+    opacity: 1;
+    font-weight: 700;
+  }
+
+  /* Selection highlight bar */
+  .picker-highlight {
+    position: absolute;
+    top: 50px;
+    left: 0;
+    right: 0;
+    height: 50px;
+    background: var(--bg);
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  /* Fade edges */
+  .picker-col::before,
+  .picker-col::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    height: 50px;
+    z-index: 4;
+    pointer-events: none;
+  }
+  .picker-col::before {
+    top: 0;
+    background: linear-gradient(to bottom, var(--fg), transparent);
+  }
+  .picker-col::after {
+    bottom: 0;
+    background: linear-gradient(to top, var(--fg), transparent);
+  }
+
+  /* Arrows */
+  .picker-arrows {
+    position: absolute;
+    right: 0;
+    top: 50px;
+    height: 50px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 6px;
+    padding-right: 6px;
+    z-index: 5;
+    pointer-events: none;
+  }
+
+  .picker-arrows svg {
+    width: 10px;
+    height: 10px;
+    fill: var(--fg-dim);
+  }
+
+  /* Dividers between columns */
+  .picker-col + .picker-col {
+    border-left: 1px solid rgba(0, 0, 0, 0.1);
+  }
+
+  /* ── Slider ── */
+  .slider-section {
+    width: 100%;
+    margin-top: 48px;
+  }
+
+  .slider-label {
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    text-align: center;
+    margin-bottom: 16px;
+    color: var(--fg);
+  }
+
+  .slider-container {
+    width: 100%;
+    position: relative;
+    padding: 10px 0;
+  }
+
+  input[type="range"] {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    height: 8px;
+    background: transparent;
+    outline: none;
+    border-radius: 0;
+    cursor: pointer;
+    position: relative;
+    z-index: 2;
+  }
+
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 24px;
+    height: 24px;
+    background: var(--fg);
+    border-radius: 50%;
+    cursor: pointer;
+    box-shadow: 0 0 10px rgba(244,244,244,0.2);
+    transition: transform 0.15s;
+  }
+
+  input[type="range"]::-webkit-slider-thumb:hover {
+    transform: scale(1.15);
+  }
+
+  input[type="range"]::-moz-range-thumb {
+    width: 24px;
+    height: 24px;
+    background: var(--fg);
+    border-radius: 50%;
+    cursor: pointer;
+    border: none;
+  }
+
+  .slider-range-labels {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 12px;
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: 2px;
+  }
+
+  /* ── Entry animation ── */
+  .fade-in {
+    opacity: 0;
+    transform: translateY(16px);
+    animation: fadeUp 0.7s ease forwards;
+  }
+
+  @keyframes fadeUp {
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .fade-in:nth-child(1) { animation-delay: 0s; }
+  .fade-in:nth-child(2) { animation-delay: 0.1s; }
+  .fade-in:nth-child(3) { animation-delay: 0.2s; }
+  .fade-in:nth-child(4) { animation-delay: 0.3s; }
+  .fade-in:nth-child(5) { animation-delay: 0.4s; }
+  .fade-in:nth-child(6) { animation-delay: 0.5s; }
+
+  /* ── Mobile tweaks ── */
+  @media (max-width: 400px) {
+    .container { padding: 40px 20px 60px; }
+    .percentage { font-size: 56px; }
+    .stat-item:first-child .stat-value { font-size: 14px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="container">
+
+  <!-- Percentage -->
+  <div class="fade-in" style="width:100%;text-align:center;">
+    <canvas id="pctCanvas" width="460" height="170" style="width:100%;max-width:460px;height:auto;"></canvas>
+    <div id="pct" style="display:none;">00.00%</div>
+  </div>
+
+  <!-- Progress Bar -->
+  <div class="progress-section fade-in">
+    <div class="progress-labels">
+      <span>Birth</span>
+      <span>Death</span>
+    </div>
+    <div class="progress-track">
+      <div class="progress-fill" id="progressFill" style="width:0%"></div>
+      <canvas id="barCanvas" style="position:absolute;top:2px;left:2px;pointer-events:none;z-index:1;"></canvas>
+    </div>
+  </div>
+
+  <!-- Stats -->
+  <div class="stats-section fade-in">
+    <div class="stat-item">
+      <div class="stat-label">Expiration</div>
+      <div class="stat-value" id="deathDate">--/--/----</div>
+    </div>
+    <div class="stat-item">
+      <div class="stat-label">Year Lived</div>
+      <div class="stat-value" id="yearLived">--</div>
+    </div>
+    <div class="stat-item">
+      <div class="stat-label">Year Left</div>
+      <div class="stat-value" id="yearLeft">--</div>
+    </div>
+  </div>
+
+  <hr class="divider">
+
+  <!-- Date Picker -->
+  <div class="picker-title fade-in">INCEPTION</div>
+  <div class="picker-wrapper fade-in" id="pickerWrapper">
+    <div class="picker-highlight"></div>
+    <div class="picker-row">
+      <div class="picker-col" id="dayCol">
+        <div class="picker-col-inner" id="dayInner"></div>
+      </div>
+      <div class="picker-col" id="monthCol">
+        <div class="picker-col-inner" id="monthInner"></div>
+      </div>
+      <div class="picker-col" id="yearCol">
+        <div class="picker-col-inner" id="yearInner"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Lifespan Slider -->
+  <div class="slider-section fade-in">
+    <div class="slider-label">Estimated Lifespan: <span id="lifespanValue">80</span> YEARS</div>
+    <div class="slider-container">
+      <canvas id="sliderCanvas" style="position:absolute;top:0;left:0;width:100%;pointer-events:none;"></canvas>
+      <input type="range" id="lifespanSlider" min="80" max="120" value="80" step="1">
+    </div>
+    <div class="slider-range-labels">
+      <span>80 YEARS</span>
+      <span>120 YEARS</span>
+    </div>
+  </div>
+
+</div>
+
+<script>
+  // ── State ──
+  const MONTHS = ['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
+  const ITEM_H = 50;
+
+  let state = {
+    day: 24,
+    month: 0,    // 0-indexed: 0 = JAN
+    year: 1984,
+    lifespan: 80
+  };
+
+  // ── Picker Setup ──
+  function buildDays() {
+    const inner = document.getElementById('dayInner');
+    inner.innerHTML = '';
+    const daysInMonth = new Date(state.year, state.month + 1, 0).getDate();
+    for (let d = 1; d <= daysInMonth; d++) {
+      const el = document.createElement('div');
+      el.className = 'picker-item';
+      el.textContent = String(d).padStart(2, '0');
+      inner.appendChild(el);
+    }
+    if (state.day > daysInMonth) state.day = daysInMonth;
+    setPickerPosition('day', state.day - 1, false);
+    highlightActive('day', state.day - 1, daysInMonth);
+  }
+
+  function buildMonths() {
+    const inner = document.getElementById('monthInner');
+    inner.innerHTML = '';
+    MONTHS.forEach(m => {
+      const el = document.createElement('div');
+      el.className = 'picker-item';
+      el.textContent = m;
+      inner.appendChild(el);
+    });
+    setPickerPosition('month', state.month, false);
+    highlightActive('month', state.month, 12);
+  }
+
+  function buildYears() {
+    const inner = document.getElementById('yearInner');
+    inner.innerHTML = '';
+    for (let y = 1901; y <= 2049; y++) {
+      const el = document.createElement('div');
+      el.className = 'picker-item';
+      el.textContent = y;
+      inner.appendChild(el);
+    }
+    setPickerPosition('year', state.year - 1901, false);
+    highlightActive('year', state.year - 1901, 149);
+  }
+
+  function setPickerPosition(type, index, animate = true) {
+    const innerId = type + 'Inner';
+    const inner = document.getElementById(innerId);
+    const offset = -(index * ITEM_H);
+    inner.style.transition = animate ? 'transform 0.25s cubic-bezier(0.22,1,0.36,1)' : 'none';
+    inner.style.transform = `translateY(${offset + ITEM_H}px)`;
+  }
+
+  function highlightActive(type, index, total) {
+    const innerId = type + 'Inner';
+    const items = document.getElementById(innerId).children;
+    for (let i = 0; i < items.length; i++) {
+      items[i].classList.toggle('active', i === index);
+    }
+  }
+
+  // ── Drag / Touch ──
+  // opts: { dragFactor, wheelDelay }
+  // dragFactor = higher → slower drag (pixels per step)
+  // wheelDelay = ms throttle between wheel ticks
+  function initDrag(colEl, type, getCount, onUpdate, opts) {
+    const { dragFactor = 1.5, wheelDelay = 120 } = opts || {};
+    let startY = 0, startIdx = 0, dragging = false;
+
+    function getIdx() {
+      if (type === 'day') return state.day - 1;
+      if (type === 'month') return state.month;
+      return state.year - 1901;
+    }
+
+    function clamp(v, max) { return Math.max(0, Math.min(v, max - 1)); }
+
+    function onStart(y) {
+      dragging = true;
+      startY = y;
+      startIdx = getIdx();
+    }
+
+    function onMove(y) {
+      if (!dragging) return;
+      const dy = startY - y;
+      const count = getCount();
+      const steps = Math.round(dy / (ITEM_H * dragFactor));
+      const newIdx = clamp(startIdx + steps, count);
+      onUpdate(newIdx);
+      setPickerPosition(type, newIdx);
+      highlightActive(type, newIdx, count);
+    }
+
+    function onEnd() {
+      if (!dragging) return;
+      dragging = false;
+      recalc();
+    }
+
+    colEl.addEventListener('mousedown', e => { e.preventDefault(); onStart(e.clientY); });
+    window.addEventListener('mousemove', e => onMove(e.clientY));
+    window.addEventListener('mouseup', onEnd);
+
+    colEl.addEventListener('touchstart', e => { onStart(e.touches[0].clientY); }, { passive: true });
+    colEl.addEventListener('touchmove', e => { e.preventDefault(); onMove(e.touches[0].clientY); }, { passive: false });
+    colEl.addEventListener('touchend', onEnd);
+
+    // Mouse wheel (throttled)
+    let wheelLock = false;
+    colEl.addEventListener('wheel', e => {
+      e.preventDefault();
+      if (wheelLock) return;
+      wheelLock = true;
+      setTimeout(() => { wheelLock = false; }, wheelDelay);
+      const count = getCount();
+      const dir = e.deltaY > 0 ? 1 : -1;
+      const cur = getIdx();
+      const newIdx = clamp(cur + dir, count);
+      onUpdate(newIdx);
+      setPickerPosition(type, newIdx);
+      highlightActive(type, newIdx, count);
+      recalc();
+    }, { passive: false });
+  }
+
+  // ── Init Pickers ──
+  buildDays();
+  buildMonths();
+  buildYears();
+
+  initDrag(
+    document.getElementById('dayCol'), 'day',
+    () => new Date(state.year, state.month + 1, 0).getDate(),
+    idx => { state.day = idx + 1; },
+    { dragFactor: 1.2, wheelDelay: 90 }
+  );
+
+  initDrag(
+    document.getElementById('monthCol'), 'month',
+    () => 12,
+    idx => { state.month = idx; buildDays(); },
+    { dragFactor: 1.5, wheelDelay: 120 }
+  );
+
+  initDrag(
+    document.getElementById('yearCol'), 'year',
+    () => 149,
+    idx => { state.year = 1901 + idx; buildDays(); },
+    { dragFactor: 0.8, wheelDelay: 60 }
+  );
+
+  // ── Slider ──
+  const slider = document.getElementById('lifespanSlider');
+  const lifespanValueEl = document.getElementById('lifespanValue');
+  slider.addEventListener('input', () => {
+    state.lifespan = parseInt(slider.value);
+    lifespanValueEl.textContent = state.lifespan;
+    recalc();
+  });
+
+  // ── Calculation ──
+  function recalc() {
+    const now = new Date();
+    const birth = new Date(state.year, state.month, state.day);
+    const deathDate = new Date(state.year + state.lifespan, state.month, state.day);
+
+    const totalMs = deathDate - birth;
+    const elapsedMs = now - birth;
+
+    let pct = (elapsedMs / totalMs) * 100;
+    if (pct < 0) pct = 0;
+    if (pct > 100) pct = 100;
+
+    // Percentage display
+    const pctStr = pct.toFixed(2);
+    document.getElementById('pct').textContent = pctStr + '%';
+
+    // Progress bar — fill is the BLACK part (elapsed portion)
+    document.getElementById('progressFill').style.width = pct + '%';
+
+    // Death date
+    const dd = String(deathDate.getDate()).padStart(2, '0');
+    const dm = String(deathDate.getMonth() + 1).padStart(2, '0');
+    const dy = deathDate.getFullYear();
+    document.getElementById('deathDate').textContent = dm + '/' + dd + '/' + dy;
+
+    // Years lived / left
+    let lived = now.getFullYear() - birth.getFullYear();
+    const bThisYear = new Date(now.getFullYear(), birth.getMonth(), birth.getDate());
+    if (now < bThisYear) lived--;
+    if (lived < 0) lived = 0;
+
+    const left = Math.max(0, state.lifespan - lived);
+
+    document.getElementById('yearLived').textContent = lived;
+    document.getElementById('yearLeft').textContent = left;
+  }
+
+  recalc();
+
+  // ── Dithered Percentage Display ──
+  (function() {
+    const canvas = document.getElementById('pctCanvas');
+    const ctx = canvas.getContext('2d');
+    const W = 460, H = 170;
+
+    // Dual cell sizes
+    const CELL_NUM = 3;   // number: chunky dither
+    const CELL_SUB = 2;   // subtitle: fine grain
+
+    const NUM_COLS = Math.floor(W / CELL_NUM);
+    const NUM_ROWS = Math.floor(H / CELL_NUM);
+    const SUB_COLS = Math.floor(W / CELL_SUB);
+    const SUB_ROWS = Math.floor(H / CELL_SUB);
+
+    const offscreen = document.createElement('canvas');
+    offscreen.width = W;
+    offscreen.height = H;
+    const offCtx = offscreen.getContext('2d');
+
+    const bayer8 = [
+       0,48,12,60, 3,51,15,63,
+      32,16,44,28,35,19,47,31,
+       8,56, 4,52,11,59, 7,55,
+      40,24,36,20,43,27,39,23,
+       2,50,14,62, 1,49,13,61,
+      34,18,46,30,33,17,45,29,
+      10,58, 6,54, 9,57, 5,53,
+      42,26,38,22,41,25,37,21
+    ];
+
+    function getBayer(x, y) {
+      return bayer8[(y % 8) * 8 + (x % 8)] / 64;
+    }
+
+    let currentText = '';
+    let numPixels = null;
+    let subPixels = null;
+    let startTime = performance.now();
+
+    const SUBTITLE = 'OF YOUR LIFE HAS ELAPSED';
+    const PCT_Y = 72;
+    const SUB_Y = 147;
+    const SUB_ZONE = 125; // y threshold between zones
+
+    function sampleNumber(text) {
+      offCtx.clearRect(0, 0, W, H);
+      offCtx.fillStyle = '#FFFFFF';
+      offCtx.font = '700 120px "Courier Prime", monospace';
+      offCtx.textAlign = 'center';
+      offCtx.textBaseline = 'middle';
+      offCtx.fillText(text, W / 2, PCT_Y);
+
+      const imgData = offCtx.getImageData(0, 0, W, H).data;
+      const buf = new Float32Array(NUM_COLS * NUM_ROWS);
+      for (let gy = 0; gy < NUM_ROWS; gy++) {
+        for (let gx = 0; gx < NUM_COLS; gx++) {
+          const px = Math.floor((gx + 0.5) * CELL_NUM);
+          const py = Math.floor((gy + 0.5) * CELL_NUM);
+          const idx = (py * W + px) * 4;
+          buf[gy * NUM_COLS + gx] = imgData[idx + 3] / 255;
+        }
+      }
+      return buf;
+    }
+
+    function sampleSubtitle() {
+      offCtx.clearRect(0, 0, W, H);
+      offCtx.fillStyle = '#FFFFFF';
+      offCtx.font = '700 22px "Courier Prime", monospace';
+      offCtx.textAlign = 'center';
+      offCtx.textBaseline = 'middle';
+      offCtx.letterSpacing = '4px';
+      offCtx.fillText(SUBTITLE, W / 2, SUB_Y);
+
+      const imgData = offCtx.getImageData(0, 0, W, H).data;
+      const buf = new Float32Array(SUB_COLS * SUB_ROWS);
+      for (let gy = 0; gy < SUB_ROWS; gy++) {
+        for (let gx = 0; gx < SUB_COLS; gx++) {
+          const px = Math.floor((gx + 0.5) * CELL_SUB);
+          const py = Math.floor((gy + 0.5) * CELL_SUB);
+          const idx = (py * W + px) * 4;
+          buf[gy * SUB_COLS + gx] = imgData[idx + 3] / 255;
+        }
+      }
+      return buf;
+    }
+
+    function draw(time) {
+      ctx.clearRect(0, 0, W, H);
+      if (!numPixels || !subPixels) { requestAnimationFrame(draw); return; }
+
+      const elapsed = (time - startTime) / 1000;
+      const ox = W / 2, oy = PCT_Y;
+
+      // Layer 1: Number (3px cells)
+      for (let gy = 0; gy < NUM_ROWS; gy++) {
+        for (let gx = 0; gx < NUM_COLS; gx++) {
+          const py = (gy + 0.5) * CELL_NUM;
+          if (py > SUB_ZONE) continue; // skip subtitle zone
+
+          const brightness = numPixels[gy * NUM_COLS + gx];
+          if (brightness < 0.1) continue;
+
+          const threshold = getBayer(gx, gy);
+          if (brightness < threshold * 0.7) continue;
+
+          const px = (gx + 0.5) * CELL_NUM;
+          const dx = px - ox, dy = py - oy;
+          const dist = Math.sqrt(dx * dx + dy * dy);
+          const wave = Math.sin(dist * 0.035 - elapsed * 1.2);
+          const ripple = wave * 0.3 + 0.7;
+
+          const size = CELL_NUM * 0.42 * brightness * ripple;
+          if (size < 0.3) continue;
+
+          ctx.beginPath();
+          ctx.arc(px, py, size, 0, Math.PI * 2);
+          ctx.fillStyle = '#F4F4F4';
+          ctx.fill();
+        }
+      }
+
+      // Layer 2: Subtitle (2px cells, gentle breathing)
+      for (let gy = 0; gy < SUB_ROWS; gy++) {
+        for (let gx = 0; gx < SUB_COLS; gx++) {
+          const py = (gy + 0.5) * CELL_SUB;
+          if (py <= SUB_ZONE) continue; // skip number zone
+
+          const brightness = subPixels[gy * SUB_COLS + gx];
+          if (brightness < 0.1) continue;
+
+          const threshold = getBayer(gx, gy);
+          if (brightness < threshold * 0.6) continue;
+
+          const px = (gx + 0.5) * CELL_SUB;
+          const dx = px - ox, dy = py - oy;
+          const dist = Math.sqrt(dx * dx + dy * dy);
+          const wave = Math.sin(dist * 0.035 - elapsed * 1.2);
+          const breath = wave * 0.05 + 0.95;
+
+          const size = CELL_SUB * 0.44 * brightness * breath;
+          if (size < 0.2) continue;
+
+          ctx.beginPath();
+          ctx.arc(px, py, size, 0, Math.PI * 2);
+          ctx.fillStyle = '#F4F4F4';
+          ctx.fill();
+        }
+      }
+
+      requestAnimationFrame(draw);
+    }
+
+    // Watch for percentage text changes
+    const pctEl = document.getElementById('pct');
+    const observer = new MutationObserver(() => {
+      const text = pctEl.textContent;
+      if (text !== currentText) {
+        currentText = text;
+        numPixels = sampleNumber(text);
+      }
+    });
+    observer.observe(pctEl, { childList: true, characterData: true, subtree: true });
+
+    // Initial
+    setTimeout(() => {
+      currentText = pctEl.textContent;
+      numPixels = sampleNumber(currentText);
+      subPixels = sampleSubtitle();
+      requestAnimationFrame(draw);
+    }, 200);
+  })();
+
+  // ── Dithered Progress Bar ──
+  (function() {
+    const barCanvas = document.getElementById('barCanvas');
+    const barCtx = barCanvas.getContext('2d');
+    const fillEl = document.getElementById('progressFill');
+    const trackEl = document.querySelector('.progress-track');
+    const CELL = 4;
+    let startTime = performance.now();
+
+    const bayer4 = [
+       0, 8, 2,10,
+      12, 4,14, 6,
+       3,11, 1, 9,
+      15, 7,13, 5
+    ];
+
+    function getBayer4(x, y) {
+      return bayer4[(y % 4) * 4 + (x % 4)] / 16;
+    }
+
+    function drawBar(time) {
+      const rect = trackEl.getBoundingClientRect();
+      const innerW = rect.width - 4;
+      const innerH = rect.height - 4;
+
+      barCanvas.width = innerW * (window.devicePixelRatio || 1);
+      barCanvas.height = innerH * (window.devicePixelRatio || 1);
+      barCanvas.style.width = innerW + 'px';
+      barCanvas.style.height = innerH + 'px';
+      const dpr = window.devicePixelRatio || 1;
+      barCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      barCtx.clearRect(0, 0, innerW, innerH);
+
+      const fillPct = parseFloat(fillEl.style.width) / 100;
+      const fillW = innerW * fillPct;
+      if (fillW < 1) { requestAnimationFrame(drawBar); return; }
+
+      const cols = Math.ceil(innerW / CELL);
+      const rows = Math.ceil(innerH / CELL);
+      const elapsed = (time - startTime) / 1000;
+
+      for (let gy = 0; gy < rows; gy++) {
+        for (let gx = 0; gx < cols; gx++) {
+          const px = (gx + 0.5) * CELL;
+          const py = (gy + 0.5) * CELL;
+
+          // Liquid edge: wavy boundary that sloshes
+          const yNorm = py / innerH; // 0 at top, 1 at bottom
+          const slosh1 = Math.sin(yNorm * Math.PI * 2.5 - elapsed * 1.8) * 12;
+          const slosh2 = Math.sin(yNorm * Math.PI * 4.0 + elapsed * 2.5) * 5;
+          const slosh3 = Math.cos(yNorm * Math.PI * 1.5 - elapsed * 1.0) * 8;
+          const liquidEdge = fillW + slosh1 + slosh2 + slosh3;
+
+          // Hard cutoff beyond the liquid edge + splash zone
+          if (px > liquidEdge + 15) continue;
+
+          // Distance from liquid edge
+          const edgeDist = liquidEdge - px;
+
+          // Determine dot properties based on zone
+          let brightness, edgeFade;
+
+          if (edgeDist > 30) {
+            // Deep inside: standard flowing dither
+            const flow = Math.sin(px * 0.04 - elapsed * 2.0 + py * 0.1);
+            brightness = flow * 0.3 + 0.3;
+            edgeFade = 1;
+          } else if (edgeDist > 0) {
+            // Near edge: denser, more agitated
+            const flow = Math.sin(px * 0.06 - elapsed * 3.0 + py * 0.15);
+            brightness = flow * 0.35 + 0.35;
+            edgeFade = 0.4 + 0.6 * (edgeDist / 30);
+          } else if (edgeDist > -15) {
+            // Splash zone: scattered droplets beyond the edge
+            const splashNoise = Math.sin(px * 0.3 + py * 0.5 + elapsed * 4.0);
+            const splashChance = Math.max(0, 1 + edgeDist / 15); // 1 at edge, 0 at -15
+            brightness = splashNoise > (1 - splashChance * 0.6) ? 0.4 : 0;
+            edgeFade = splashChance * 0.7;
+          } else {
+            continue;
+          }
+
+          if (brightness < 0.05) continue;
+
+          const threshold = getBayer4(gx, gy);
+          if (brightness < threshold * 0.6) continue;
+
+          const size = CELL * 0.4 * brightness * edgeFade;
+          if (size < 0.3) continue;
+
+          const alpha = (0.15 + brightness * 0.4) * edgeFade;
+
+          barCtx.beginPath();
+          barCtx.arc(px, py, size, 0, Math.PI * 2);
+          barCtx.fillStyle = `rgba(244,244,244,${alpha})`;
+          barCtx.fill();
+        }
+      }
+
+      requestAnimationFrame(drawBar);
+    }
+
+    requestAnimationFrame(drawBar);
+  })();
+
+  // ── Dithered Slider Track ──
+  (function() {
+    const canvas = document.getElementById('sliderCanvas');
+    const sCtx = canvas.getContext('2d');
+    const sliderEl = document.getElementById('lifespanSlider');
+    const CELL = 3;
+    let startTime = performance.now();
+
+    const bayer4 = [
+       0, 8, 2,10,
+      12, 4,14, 6,
+       3,11, 1, 9,
+      15, 7,13, 5
+    ];
+    function getBayer4(x, y) { return bayer4[(y % 4) * 4 + (x % 4)] / 16; }
+
+    function drawSlider(time) {
+      const container = sliderEl.parentElement;
+      const rect = container.getBoundingClientRect();
+      const W = rect.width;
+      const H = 30; // enough for track area
+      const dpr = window.devicePixelRatio || 1;
+
+      canvas.width = W * dpr;
+      canvas.height = H * dpr;
+      canvas.style.width = W + 'px';
+      canvas.style.height = H + 'px';
+      sCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      sCtx.clearRect(0, 0, W, H);
+
+      // Calculate thumb position
+      const min = parseFloat(sliderEl.min);
+      const max = parseFloat(sliderEl.max);
+      const val = parseFloat(sliderEl.value);
+      const pct = (val - min) / (max - min);
+      const thumbX = 12 + pct * (W - 24); // account for thumb radius
+
+      const elapsed = (time - startTime) / 1000;
+      const cols = Math.ceil(W / CELL);
+      const trackTop = 12; // vertical center of track
+      const trackH = 8;
+      const rows = Math.ceil(trackH / CELL);
+
+      for (let gy = 0; gy < rows; gy++) {
+        for (let gx = 0; gx < cols; gx++) {
+          const px = (gx + 0.5) * CELL;
+          const py = trackTop + (gy + 0.5) * CELL;
+
+          if (px < thumbX) {
+            // Left of thumb: solid white bar
+            sCtx.fillStyle = '#F4F4F4';
+            sCtx.fillRect(gx * CELL, trackTop + gy * CELL, CELL, CELL);
+          } else {
+            // Right of thumb: dither flowing dots
+            const flow = Math.sin(px * 0.05 - elapsed * 1.5 + py * 0.1);
+            const brightness = flow * 0.15 + 0.65;
+            if (brightness < 0.1) continue;
+
+            const threshold = getBayer4(gx, gy);
+            if (brightness < threshold * 0.4) continue;
+
+            const size = CELL * 0.52 * brightness;
+            if (size < 0.3) continue;
+
+            const alpha = 0.45 + brightness * 0.45;
+
+            sCtx.beginPath();
+            sCtx.arc(px, py, size, 0, Math.PI * 2);
+            sCtx.fillStyle = `rgba(200,200,200,${alpha})`;
+            sCtx.fill();
+          }
+        }
+      }
+
+      requestAnimationFrame(drawSlider);
+    }
+
+    requestAnimationFrame(drawSlider);
+  })();
+</script>
+
+</body>
+</html>
