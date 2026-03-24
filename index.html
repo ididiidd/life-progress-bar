@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>Life Progress Bar</title>
 <link href="https://fonts.googleapis.com/css2?family=Courier+Prime:wght@400;700&display=swap" rel="stylesheet">
 <style>
@@ -17,6 +17,7 @@
 
   html, body {
     height: 100%;
+    height: 100dvh;
     background: var(--bg);
     color: var(--fg);
     font-family: 'Courier Prime', 'Courier New', monospace;
@@ -33,7 +34,7 @@
   .container {
     width: 100%;
     max-width: 460px;
-    padding: 60px 28px 80px;
+    padding: 60px 28px 40px;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -344,9 +345,33 @@
 
   /* ── Mobile tweaks ── */
   @media (max-width: 400px) {
-    .container { padding: 40px 20px 60px; }
+    .container { padding: 40px 20px 30px; }
     .percentage { font-size: 56px; }
-    .stat-item:first-child .stat-value { font-size: 14px; }
+  }
+
+  /* Short viewport: compress everything to fit */
+  @media (max-height: 750px) {
+    .container { padding: 30px 24px 20px; }
+    .progress-section { margin-top: 12px; }
+    .divider { margin: 15px 0 0; }
+    .picker-title { margin-top: 15px; margin-bottom: 20px; }
+    .slider-section { margin-top: 30px; }
+    .slider-range-labels { margin-top: 8px; }
+  }
+
+  @media (max-height: 650px) {
+    .container { padding: 20px 20px 16px; }
+    .progress-section { margin-top: 8px; }
+    .picker-title { margin-top: 10px; margin-bottom: 14px; }
+    .picker-col { height: 130px; }
+    .slider-section { margin-top: 20px; }
+  }
+
+  /* Safe area for iOS bottom bar */
+  @supports (padding-bottom: env(safe-area-inset-bottom)) {
+    .container {
+      padding-bottom: calc(20px + env(safe-area-inset-bottom));
+    }
   }
 </style>
 </head>
